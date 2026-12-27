@@ -147,6 +147,7 @@ def _open_state(options, left, right):
         "where": options.where,
         "algorithm": options.algorithm,
         "pushdown": options.pushdown,
+        "max_diff_rows": options.max_diff_rows,
     }
     try:
         return State(options.state_file, make_fingerprint(parts), parts, [],

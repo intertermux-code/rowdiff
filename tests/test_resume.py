@@ -191,3 +191,29 @@ def test_error_chunks_are_retried_on_the_next_run(monkeypatch, sqlite_pair,
     assert fixed["summary"]["chunks"]["errors"] == 0
     assert fixed["summary"]["chunks"]["cached"] == 4
     assert fixed["drift"] is True
+
+
+def test_a_different_max_diff_rows_is_a_different_run(sqlite_pair, tmp_path):
+    def mutate_ten(rows):
+        out = rows
+        for pk in range(1, 11):
+            out = with_row(out, pk, "name", f"renamed-{pk}")
+        return out
+
+    left, right = sqlite_pair(mutate_right=mutate_ten)
+    state = str(tmp_path / "state.sqlite3")
+
+    capped = diff(left, right, state_file=state, max_diff_rows=2)
+    assert capped["summary"]["chunks"]["cached"] == 0
+    assert len(capped["chunks"][0]["row_diff"]["changed"]) == 2
+    assert capped["chunks"][0]["row_diff"]["truncated"] is True
+
+    expanded = diff(left, right, state_file=state, max_diff_rows=100)
+    assert expanded["summary"]["chunks"]["cached"] == 0
+    assert len(expanded["chunks"][0]["row_diff"]["changed"]) == 10
+    assert expanded["chunks"][0]["row_diff"]["truncated"] is False
+
+    suppressed = diff(left, right, state_file=state, max_diff_rows=0)
+    assert suppressed["summary"]["chunks"]["cached"] == 0
+    assert suppressed["chunks"][0]["row_diff"]["changed"] == []
+    assert suppressed["chunks"][0]["row_diff"]["truncated"] is True
